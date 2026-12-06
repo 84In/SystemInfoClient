@@ -1,0 +1,10 @@
+﻿# Cáº¥u hÃ¬nh máº¡ng ná»™i bá»™
+network.discovery.udp.port=5001
+network.info.tcp.port=5002
+network.beacon.interval.seconds=5
+
+# KhÃ³a bÃ­ máº­t HMAC-SHA256 Ä‘á»ƒ xÃ¡c thá»±c gÃ³i tin LAN (thay báº±ng giÃ¡ trá»‹ thá»±c á»Ÿ client.properties)
+security.hmac.secret=CHANGE_ME_SECRET_KEY
+
+# Tá»± Ä‘á»™ng khá»Ÿi Ä‘á»™ng cÃ¹ng há»‡ Ä‘iá»u hÃ nh
+app.autostart.enabled=true
