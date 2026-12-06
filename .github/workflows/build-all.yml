@@ -35,56 +35,67 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y fakeroot dpkg-dev
 
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot dpkg-dev
+
       - name: Build and package with PowerShell on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          mvn -B clean package
-          $stageDir = "build-pkg/stage-windows"
-          $outDir = "build-pkg/dist-windows"
-          if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
-          if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
-          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
-          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
-          Copy-Item "target/SystemInfoClient.jar" "$stageDir/SystemInfoClient.jar" -Force
-          jpackage `
-            --type app-image `
-            --input $stageDir `
-            --name "SystemInfoClient" `
-            --app-version "1.0.0" `
-            --main-jar "SystemInfoClient.jar" `
-            --main-class "vn.com.stapimex.Main" `
-            --dest $outDir
+                $ErrorActionPreference = "Stop"
+                mvn -B clean package
+                $jarFile = Get-ChildItem "target/*.jar" | Where-Object { $_.Name -notlike "original-*" } | Select-Object -First 1
+                if (-not $jarFile) { throw "Khong tim thay file JAR trong target/" }
+                $stageDir = "build-pkg/stage-windows"
+                $outDir = "build-pkg/dist-windows"
+                if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
+                if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
+                New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+                New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+                Copy-Item $jarFile.FullName "$stageDir/SystemInfoClient.jar" -Force
+                jpackage `
+                  --type app-image `
+                  --input $stageDir `
+                  --name "SystemInfoClient" `
+                  --app-version "1.0.0" `
+                  --main-jar "SystemInfoClient.jar" `
+                  --main-class "vn.com.stapimex.Main" `
+                  --dest $outDir
 
-      - name: Build and package on macOS and Linux
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mvn -B clean package
-          STAGE_DIR="build-pkg/stage-${{ matrix.os_slug }}"
-          OUT_DIR="build-pkg/dist-${{ matrix.os_slug }}"
-          rm -rf "$STAGE_DIR" "$OUT_DIR"
-          mkdir -p "$STAGE_DIR" "$OUT_DIR"
-          cp "target/SystemInfoClient.jar" "$STAGE_DIR/SystemInfoClient.jar"
-
-          EXTRA_ARGS=()
-          if [[ "${{ matrix.os_slug }}" == "macos" ]]; then
-            EXTRA_ARGS+=(--mac-package-identifier "vn.com.stapimex.systeminfoclient")
-          elif [[ "${{ matrix.os_slug }}" == "linux" ]]; then
-            EXTRA_ARGS+=(--linux-package-name "systeminfoclient" --linux-deb-maintainer "it@stapimex.com.vn")
-          fi
-
-          jpackage \
-            --type "${{ matrix.pkg_type }}" \
-            --input "$STAGE_DIR" \
-            --name "SystemInfoClient" \
-            --app-version "1.0.0" \
-            --main-jar "SystemInfoClient.jar" \
-            --main-class "vn.com.stapimex.Main" \
-            --dest "$OUT_DIR" \
-            "${EXTRA_ARGS[@]}"
+            - name: Build and package on macOS and Linux
+              if: runner.os != 'Windows'
+              shell: bash
+              run: |
+                set -euo pipefail
+                mvn -B clean package
+                JAR_FILE=$(find target -maxdepth 1 -name "*.jar" ! -name "original-*" | head -n 1)
+                if [[ -z "$JAR_FILE" ]]; then
+                  echo "Khong tim thay file JAR trong target/" >&2
+                  exit 1
+                fi
+                STAGE_DIR="build-pkg/stage-${{ matrix.os_slug }}"
+                OUT_DIR="build-pkg/dist-${{ matrix.os_slug }}"
+                rm -rf "$STAGE_DIR" "$OUT_DIR"
+                mkdir -p "$STAGE_DIR" "$OUT_DIR"
+                cp "$JAR_FILE" "$STAGE_DIR/SystemInfoClient.jar"
+                
+                EXTRA_ARGS=()
+                if [[ "${{ matrix.os_slug }}" == "macos" ]]; then
+                  EXTRA_ARGS+=(--mac-package-identifier "vn.com.stapimex.systeminfoclient")
+                elif [[ "${{ matrix.os_slug }}" == "linux" ]]; then
+                  EXTRA_ARGS+=(--linux-package-name "systeminfoclient" --linux-deb-maintainer "it@stapimex.com.vn")
+                fi
+                
+                jpackage \
+                  --type "${{ matrix.pkg_type }}" \
+                  --input "$STAGE_DIR" \
+                  --name "SystemInfoClient" \
+                  --app-version "1.0.0" `
+                  --main-jar "SystemInfoClient.jar" \
+                  --main-class "vn.com.stapimex.Main" \
+                  --dest "$OUT_DIR" \
+                  "${EXTRA_ARGS[@]}"
 
       - uses: actions/upload-artifact@v4
         with:
